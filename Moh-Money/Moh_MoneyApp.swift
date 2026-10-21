@@ -6,12 +6,18 @@
 //
 
 import SwiftUI
+import SwiftData
 
 @main
-struct Moh_MoneyApp: App {
+struct MohMoneyApp: App {
+    @AppStorage("appLanguage") private var appLanguage = "system"
+
     var body: some Scene {
         WindowGroup {
-            ContentView()
+            RootView()
+                .environment(\.locale, AppLang.locale(appLanguage))
+                .environment(\.layoutDirection, AppLang.direction(appLanguage))
         }
+        .modelContainer(for: [Account.self, MoneyTx.self, Saving.self, SavingTx.self])
     }
 }

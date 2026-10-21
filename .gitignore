@@ -1,0 +1,13 @@
+.DS_Store
+xcuserdata/
+*.xcuserstate
+DerivedData/
+build/
+.build/
+.swiftpm/
+*.ipa
+*.xcarchive
+*.dSYM.zip
+*.hmap
+My-Money-Backup.json
+*.json.bak
