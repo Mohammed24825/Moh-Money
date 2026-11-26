@@ -87,7 +87,7 @@ struct SavingsView: View {
             Label("Total savings value", systemImage: "star.circle.fill")
                 .font(.subheadline.weight(.medium))
                 .foregroundStyle(.white.opacity(0.85))
-            Text(total.money)
+            AmountText(value: total, key: "savings-total")
                 .font(.system(size: 40, weight: .bold, design: .rounded))
                 .foregroundStyle(.white)
                 .lineLimit(1)
@@ -124,7 +124,7 @@ struct SavingsView: View {
             }
             Spacer(minLength: 8)
             VStack(alignment: .trailing, spacing: 2) {
-                Text(s.value.money)
+                AmountText(value: s.value, key: s.privacyKey + "-value")
                     .font(.subheadline.weight(.semibold))
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
@@ -241,8 +241,8 @@ struct SavingDetailView: View {
                         .lineLimit(1)
                         .minimumScaleFactor(0.5)
                     HStack(spacing: 10) {
-                        HeroChip(title: "Estimated value", value: saving.value.money, icon: "equal.circle")
-                        HeroChip(title: "Current price", value: saving.rate.money, icon: "tag.fill")
+                        HeroChip(title: "Estimated value", amount: saving.value, key: saving.privacyKey + "-value", icon: "equal.circle")
+                        HeroChip(title: "Current price", amount: saving.rate, key: saving.privacyKey + "-rate", icon: "tag.fill")
                     }
                 }
                 .padding(.vertical, 8)
@@ -357,7 +357,7 @@ struct SavingDetailView: View {
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(e.isIn ? Color(red: 0.22, green: 0.62, blue: 0.54)
                                             : Color(red: 0.85, green: 0.36, blue: 0.46))
-                Text(e.total.money).font(.caption).foregroundStyle(.secondary)
+                AmountText(value: e.total, key: e.privacyKey).font(.caption).foregroundStyle(.secondary)
                 Text(e.date.shown(date: .abbreviated, time: .shortened))
                     .font(.caption2).foregroundStyle(.secondary)
             }

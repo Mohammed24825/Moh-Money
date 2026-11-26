@@ -116,3 +116,58 @@ final class SavingTx {
 
     var total: Double { ((quantity * unitPrice) * 100).rounded() / 100 }
 }
+
+
+// MARK: - Debts (money I borrowed, or money someone owes me)
+
+@Model
+final class Debt {
+    var person: String
+    var isBorrowed: Bool          // true = I borrowed (I owe), false = I lent (they owe me)
+    var amount: Double
+    var date: Date
+    var dueDate: Date?
+    var note: String
+    var createdAt: Date
+    var moneyTx: MoneyTx?         // the money record in a place (nil when money was not moved)
+
+    @Relationship(deleteRule: .cascade, inverse: \DebtPayment.debt)
+    var payments: [DebtPayment] = []
+
+    init(person: String, isBorrowed: Bool, amount: Double, date: Date, dueDate: Date?, note: String) {
+        self.person = person
+        self.isBorrowed = isBorrowed
+        self.amount = amount
+        self.date = date
+        self.dueDate = dueDate
+        self.note = note
+        self.createdAt = Date()
+    }
+
+    /// Total repaid so far
+    var paid: Double { ((payments.reduce(0.0) { $0 + $1.amount }) * 100).rounded() / 100 }
+
+    /// What is still left
+    var remaining: Double { max(0, ((amount - paid) * 100).rounded() / 100) }
+
+    var isSettled: Bool { remaining < 0.005 }
+
+    /// 0...1
+    var progress: Double { amount > 0 ? min(1, paid / amount) : 0 }
+}
+
+
+@Model
+final class DebtPayment {
+    var amount: Double
+    var date: Date
+    var note: String
+    var debt: Debt?
+    var moneyTx: MoneyTx?         // the money record in a place (nil when money was not moved)
+
+    init(amount: Double, date: Date, note: String) {
+        self.amount = amount
+        self.date = date
+        self.note = note
+    }
+}

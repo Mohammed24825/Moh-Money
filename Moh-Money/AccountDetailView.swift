@@ -48,14 +48,16 @@ struct AccountDetailView: View {
                     Text("Remaining")
                         .font(.subheadline.weight(.medium))
                         .foregroundStyle(.white.opacity(0.85))
-                    Text(account.balance.money)
+                    AmountText(value: account.balance, key: account.privacyKey)
                         .font(.system(size: 36, weight: .bold, design: .rounded))
                         .foregroundStyle(.white)
                         .lineLimit(1)
                         .minimumScaleFactor(0.5)
                     HStack(spacing: 10) {
-                        HeroChip(title: "Income", value: account.totalReceived.money, icon: "arrow.down.left")
-                        HeroChip(title: "Spent", value: account.totalSent.money, icon: "arrow.up.right")
+                        HeroChip(title: "Income", amount: account.totalReceived,
+                                 key: account.privacyKey + "-in", icon: "arrow.down.left")
+                        HeroChip(title: "Spent", amount: account.totalSent,
+                                 key: account.privacyKey + "-out", icon: "arrow.up.right")
                     }
                 }
                 .padding(.vertical, 8)
@@ -120,6 +122,12 @@ struct AccountDetailView: View {
         // Savings records must be deleted from the Savings page
         if tx.title == "Savings" {
             alertMessage = tr("This record belongs to savings. Delete it from the Savings page.")
+            return
+            
+        }
+
+        if tx.title == "Debt" {
+            alertMessage = tr("This record belongs to a debt. Delete it from the Debts page.")
             return
         }
 

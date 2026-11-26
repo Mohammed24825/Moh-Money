@@ -27,14 +27,14 @@ struct TodayView: View {
                         Label("Left with me", systemImage: "banknote")
                             .font(.subheadline.weight(.medium))
                             .foregroundStyle(.white.opacity(0.85))
-                        Text(remaining.money)
+                        AmountText(value: remaining, key: "today-left")
                             .font(.system(size: 38, weight: .bold, design: .rounded))
                             .foregroundStyle(.white)
                             .lineLimit(1)
                             .minimumScaleFactor(0.5)
                         HStack(spacing: 10) {
-                            HeroChip(title: "Spent today", value: spent.money, icon: "arrow.up.right")
-                            HeroChip(title: "Earned today", value: earned.money, icon: "arrow.down.left")
+                            HeroChip(title: "Spent today", amount: spent, key: "today-spent", icon: "arrow.up.right")
+                            HeroChip(title: "Earned today", amount: earned, key: "today-earned", icon: "arrow.down.left")
                         }
                     }
                     .padding(.vertical, 8)
@@ -61,7 +61,7 @@ struct TodayView: View {
                                             in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                             Text(a.displayName)
                             Spacer()
-                            Text(a.balance.money)
+                            AmountText(value: a.balance, key: a.privacyKey)
                                 .font(.system(.body, design: .rounded).weight(.semibold))
                                 .foregroundStyle(.secondary)
                         }

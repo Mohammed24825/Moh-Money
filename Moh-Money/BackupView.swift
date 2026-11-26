@@ -18,6 +18,9 @@ struct BackupFile: Codable {
     var moneyTxs: [M] = []
     var savings: [S] = []
     var savingTxs: [ST] = []
+    /// Optional, so backups made before debts existed still open
+    var debts: [D]?
+    var debtPayments: [DP]?
 
     struct A: Codable {
         var name: String
@@ -52,6 +55,23 @@ struct BackupFile: Codable {
         var saving: Int?
         var moneyTx: Int?
     }
+    struct D: Codable {
+        var person: String
+        var isBorrowed: Bool
+        var amount: Double
+        var date: Date
+        var dueDate: Date?
+        var note: String
+        var createdAt: Date
+        var moneyTx: Int?
+    }
+    struct DP: Codable {
+        var amount: Double
+        var date: Date
+        var note: String
+        var debt: Int?
+        var moneyTx: Int?
+    }
 
     /// Reads everything from the app into a backup
     static func make(from context: ModelContext) throws -> BackupFile {
@@ -59,6 +79,8 @@ struct BackupFile: Codable {
         let txs = try context.fetch(FetchDescriptor<MoneyTx>(sortBy: [SortDescriptor(\.date)]))
         let sav = try context.fetch(FetchDescriptor<Saving>(sortBy: [SortDescriptor(\.createdAt)]))
         let sTxs = try context.fetch(FetchDescriptor<SavingTx>(sortBy: [SortDescriptor(\.date)]))
+        let dbts = try context.fetch(FetchDescriptor<Debt>(sortBy: [SortDescriptor(\.createdAt)]))
+        let pays = try context.fetch(FetchDescriptor<DebtPayment>(sortBy: [SortDescriptor(\.date)]))
 
         let accIndex = Dictionary(uniqueKeysWithValues:
             accs.enumerated().map { ($0.element.persistentModelID, $0.offset) })
@@ -66,6 +88,8 @@ struct BackupFile: Codable {
             txs.enumerated().map { ($0.element.persistentModelID, $0.offset) })
         let savIndex = Dictionary(uniqueKeysWithValues:
             sav.enumerated().map { ($0.element.persistentModelID, $0.offset) })
+        let debtIndex = Dictionary(uniqueKeysWithValues:
+            dbts.enumerated().map { ($0.element.persistentModelID, $0.offset) })
 
         var f = BackupFile()
         f.accounts = accs.map {
@@ -85,11 +109,23 @@ struct BackupFile: Codable {
                saving: $0.saving.flatMap { savIndex[$0.persistentModelID] },
                moneyTx: $0.moneyTx.flatMap { txIndex[$0.persistentModelID] })
         }
+        f.debts = dbts.map {
+            D(person: $0.person, isBorrowed: $0.isBorrowed, amount: $0.amount, date: $0.date,
+              dueDate: $0.dueDate, note: $0.note, createdAt: $0.createdAt,
+              moneyTx: $0.moneyTx.flatMap { txIndex[$0.persistentModelID] })
+        }
+        f.debtPayments = pays.map {
+            DP(amount: $0.amount, date: $0.date, note: $0.note,
+               debt: $0.debt.flatMap { debtIndex[$0.persistentModelID] },
+               moneyTx: $0.moneyTx.flatMap { txIndex[$0.persistentModelID] })
+        }
         return f
     }
 
     /// Deletes the current data and loads this backup
     func restore(into context: ModelContext) throws {
+        for x in try context.fetch(FetchDescriptor<DebtPayment>()) { context.delete(x) }
+        for x in try context.fetch(FetchDescriptor<Debt>()) { context.delete(x) }
         for x in try context.fetch(FetchDescriptor<SavingTx>()) { context.delete(x) }
         for x in try context.fetch(FetchDescriptor<Saving>()) { context.delete(x) }
         for x in try context.fetch(FetchDescriptor<MoneyTx>()) { context.delete(x) }
@@ -121,6 +157,21 @@ struct BackupFile: Codable {
             context.insert(o)
             if let i = e.saving, sav.indices.contains(i) { o.saving = sav[i] }
             if let i = e.moneyTx, txs.indices.contains(i) { o.moneyTx = txs[i] }
+        }
+
+        let dbts: [Debt] = (debts ?? []).map { d in
+            let o = Debt(person: d.person, isBorrowed: d.isBorrowed, amount: d.amount, date: d.date,
+                         dueDate: d.dueDate, note: d.note)
+            o.createdAt = d.createdAt
+            context.insert(o)
+            if let i = d.moneyTx, txs.indices.contains(i) { o.moneyTx = txs[i] }
+            return o
+        }
+        for p in debtPayments ?? [] {
+            let o = DebtPayment(amount: p.amount, date: p.date, note: p.note)
+            context.insert(o)
+            if let i = p.debt, dbts.indices.contains(i) { o.debt = dbts[i] }
+            if let i = p.moneyTx, txs.indices.contains(i) { o.moneyTx = txs[i] }
         }
         try context.save()
     }
@@ -198,7 +249,7 @@ struct BackupView: View {
                     Text("Choose a backup file. It will replace all current data.")
                 }
                 .glassRow()
-                
+
                 Section {
                     if let url = csvURL {
                         ShareLink(item: url) {
@@ -236,18 +287,6 @@ struct BackupView: View {
         }
     }
 
-    private func prepareExport() {
-        do {
-            let file = try BackupFile.make(from: context)
-            let encoder = JSONEncoder()
-            encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-            doc = BackupDocument(data: try encoder.encode(file))
-            exporting = true
-        } catch {
-            message = error.localizedDescription
-        }
-    }
-
     private func makeCSV() -> URL? {
         guard let txs = try? context.fetch(FetchDescriptor<MoneyTx>(sortBy: [SortDescriptor(\.date)]))
         else { return nil }
@@ -262,7 +301,12 @@ struct BackupView: View {
         for t in txs {
             let type: String
             if t.isTransfer {
-                type = t.title == "Savings" ? "Savings" : (t.title == "Adjustment" ? "Adjustment" : "Transfer")
+                switch t.title {
+                case "Savings": type = "Savings"
+                case "Debt": type = "Debt"
+                case "Adjustment": type = "Adjustment"
+                default: type = "Transfer"
+                }
             } else {
                 type = t.isIncome ? "Income" : "Expense"
             }
@@ -279,7 +323,19 @@ struct BackupView: View {
             return nil
         }
     }
-    
+
+    private func prepareExport() {
+        do {
+            let file = try BackupFile.make(from: context)
+            let encoder = JSONEncoder()
+            encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+            doc = BackupDocument(data: try encoder.encode(file))
+            exporting = true
+        } catch {
+            message = error.localizedDescription
+        }
+    }
+
     private func readPickedFile(_ result: Result<URL, Error>) {
         guard case .success(let url) = result else { return }
         let access = url.startAccessingSecurityScopedResource()

@@ -1,2 +1,3 @@
 "CFBundleDisplayName" = "فلوسي";
 "CFBundleName" = "فلوسي";
+"NSFaceIDUsageDescription" = "Face ID is used to show your hidden amounts.";

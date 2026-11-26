@@ -13,9 +13,10 @@ struct HomeView: View {
     @Query(sort: \Account.createdAt) private var accounts: [Account]
     @Query private var savings: [Saving]
     @AppStorage("placeSort") private var placeSort = "default"
-    @AppStorage("hideBalances") private var hideBalances = false
     @AppStorage("includeSavings") private var includeSavings = false
     @AppStorage("lastBackup") private var lastBackup = 0.0
+
+    private let privacy = PrivacyStore.shared
 
     @State private var showAddAccount = false
     @State private var showTransfer = false
@@ -75,8 +76,10 @@ struct HomeView: View {
                     }
                 }
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button { hideBalances.toggle() } label: {
-                        Image(systemName: hideBalances ? "eye.slash.fill" : "eye.fill").font(.title3)
+                    Button {
+                        withAnimation { privacy.toggleAll() }
+                    } label: {
+                        Image(systemName: privacy.allHidden ? "eye.slash.fill" : "eye.fill").font(.title3)
                     }
                 }
                 ToolbarItem(placement: .topBarTrailing) {
@@ -204,7 +207,7 @@ struct HomeView: View {
                 .font(.subheadline.weight(.medium))
                 .foregroundStyle(.white.opacity(0.85))
 
-            Text(total.money)
+            AmountText(value: total, key: "total")
                 .font(.system(size: 40, weight: .bold, design: .rounded))
                 .foregroundStyle(.white)
                 .lineLimit(1)
@@ -221,8 +224,8 @@ struct HomeView: View {
             }
 
             HStack(spacing: 10) {
-                HeroChip(title: "Income", value: monthIncome.money, icon: "arrow.down.left")
-                HeroChip(title: "Spent", value: monthSpent.money, icon: "arrow.up.right")
+                HeroChip(title: "Income", amount: monthIncome, key: "month-income", icon: "arrow.down.left")
+                HeroChip(title: "Spent", amount: monthSpent, key: "month-spent", icon: "arrow.up.right")
             }
             .padding(.top, 6)
 
@@ -364,7 +367,7 @@ struct HomeView: View {
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
-                Text(account.balance.money)
+                AmountText(value: account.balance, key: account.privacyKey)
                     .font(.system(.title3, design: .rounded).weight(.bold))
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)

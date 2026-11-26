@@ -148,14 +148,14 @@ struct StatsView: View {
                         Text("Net")
                             .font(.subheadline.weight(.medium))
                             .foregroundStyle(.white.opacity(0.85))
-                        Text((earned - spent).money)
+                        AmountText(value: earned - spent, key: "stats-net")
                             .font(.system(size: 36, weight: .bold, design: .rounded))
                             .foregroundStyle(.white)
                             .lineLimit(1)
                             .minimumScaleFactor(0.5)
                         HStack(spacing: 10) {
-                            HeroChip(title: "Income", value: earned.money, icon: "arrow.down.left")
-                            HeroChip(title: "Spent", value: spent.money, icon: "arrow.up.right")
+                            HeroChip(title: "Income", amount: earned, key: "stats-income", icon: "arrow.down.left")
+                            HeroChip(title: "Spent", amount: spent, key: "stats-spent", icon: "arrow.up.right")
                         }
                     }
                     .padding(.vertical, 8)

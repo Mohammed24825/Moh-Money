@@ -88,8 +88,20 @@ extension View {
 /// Small frosted chip used inside gradient cards
 struct HeroChip: View {
     let title: LocalizedStringKey
-    let value: String
+    var value: String? = nil
+    var amount: Double? = nil
+    var key: String? = nil
     let icon: String
+
+    /// A plain text value
+    init(title: LocalizedStringKey, value: String, icon: String) {
+        self.title = title; self.value = value; self.icon = icon
+    }
+
+    /// An amount you can tap to hide or show on its own
+    init(title: LocalizedStringKey, amount: Double, key: String, icon: String) {
+        self.title = title; self.amount = amount; self.key = key; self.icon = icon
+    }
 
     var body: some View {
         HStack(spacing: 8) {
@@ -100,11 +112,17 @@ struct HeroChip: View {
                 .background(.white.opacity(0.22), in: Circle())
             VStack(alignment: .leading, spacing: 0) {
                 Text(title).font(.caption2).foregroundStyle(.white.opacity(0.75))
-                Text(value)
-                    .font(.footnote.weight(.bold))
-                    .foregroundStyle(.white)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
+                Group {
+                    if let amount, let key {
+                        AmountText(value: amount, key: key)
+                    } else {
+                        Text(value ?? "")
+                    }
+                }
+                .font(.footnote.weight(.bold))
+                .foregroundStyle(.white)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
             }
             Spacer(minLength: 0)
         }
@@ -209,9 +227,14 @@ extension Account {
 }
 
 extension Double {
-    /// Formats as Egyptian pounds in the chosen language
-    var money: String {
-        if UserDefaults.standard.bool(forKey: "hideBalances") { return "••••" }
+    /// Money text. Follows the "hide all" choice only.
+    var money: String { moneyText(hidden: PrivacyStore.shared.hideAll) }
+
+    /// Money text for one amount with its own key
+    func moneyText(key: String) -> String { moneyText(hidden: PrivacyStore.shared.isHidden(key)) }
+
+    private func moneyText(hidden: Bool) -> String {
+        if hidden { return "••••" }
         return formatted(.currency(code: "EGP")
             .precision(.fractionLength(0...2))
             .locale(AppLang.locale))
@@ -302,7 +325,7 @@ struct TxRow: View {
             }
             Spacer()
             VStack(alignment: .trailing, spacing: 2) {
-                Text((tx.isIncome ? "+" : "-") + tx.amount.money)
+                AmountText(value: tx.amount, key: tx.privacyKey, sign: tx.isIncome ? "+" : "-")
                     .font(.headline).foregroundStyle(amountColor)
                 Text(tx.date.shown(time: .shortened))
                     .font(.caption2).foregroundStyle(.secondary)
